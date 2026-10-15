@@ -498,74 +498,50 @@ def process_stages(definitions, global_config, externals={}, aliases={}):
             })
             pending.append(upstream)
 
-    # Now go backwards in the tree to find intermediate config requirements and set up dependencies
-    downstream_hashes = set()
-    
-    for stage in hashed_stages.values():
-        if "downstream" in stage:
-            for info in stage["downstream"]:
-                downstream_hashes.add(info["hash"])
+    # Process each dependency once, in upstream-first order.
+    graph = nx.DiGraph()
+    graph.add_nodes_from(hashed_stages)
 
-    source_hashes = set(hashed_stages.keys()) - downstream_hashes
+    # Fill ordered dependency slots directly, without enumerating paths.
+    for stage_hash, stage in hashed_stages.items():
+        for info in stage.get("downstream", []):
+            downstream_hash = info["hash"]
+            downstream = hashed_stages[downstream_hash]
+            if "dependencies" not in downstream:
+                downstream["dependencies"] = [None] * info["length"]
+            downstream["dependencies"][info["position"]] = stage_hash
+            graph.add_edge(stage_hash, downstream_hash)
 
-    # Connect downstream stages with upstream stages via dependency field
-    pending = list(source_hashes)
+    try:
+        ordered_hashes = list(nx.topological_sort(graph))
+    except nx.NetworkXUnfeasible as error:
+        raise PipelineError("Found cycle in dependencies") from error
 
-    while len(pending) > 0:
-        stage_hash = pending.pop(0)
+    # Preserve Synpp's explicit-parameter and volatile-option inheritance rules.
+    explicit_config_keys = {
+        stage_hash: set().union(*(info["passed-parameters"] for info in stage.get("downstream", [])))
+        for stage_hash, stage in hashed_stages.items()
+    }
+    for stage_hash in ordered_hashes:
         stage = hashed_stages[stage_hash]
+        passed_config_options = {}
 
-        if "downstream" in stage:
-            for downstream_info in stage["downstream"]:
-                downstream = hashed_stages[downstream_info["hash"]]
-
-                # Connect this stage with the downstream stage
-                if not "dependencies" in downstream:
-                    downstream["dependencies"] = [None] * downstream_info["length"]
-
-                downstream["dependencies"][downstream_info["position"]] = stage_hash
-
-                pending.append(downstream_info["hash"])
-
-    # Update configuration requirements based dependencies
-    pending = list(source_hashes)
-
-    while len(pending) > 0:
-        stage_hash = pending.pop(0)
-        stage = hashed_stages[stage_hash]
-
-        if "dependencies" in stage:
-            passed_config_options = {}
-
-            for upstream_hash in stage["dependencies"]:
-                upstream = hashed_stages[upstream_hash]
-                
-                explicit_config_keys = set()
-
-                if "downstream" in upstream:
-                    for info in upstream["downstream"]:
-                        explicit_config_keys |= info["passed-parameters"]
-
-                for key in upstream["config"].keys() - explicit_config_keys:
-                    if key in upstream["volatile_config"]:
-                        continue
-
-                    value = upstream["config"][key]
-
-                    if key in passed_config_options:
-                        assert passed_config_options[key] == value
-                    else:
-                        passed_config_options[key] = value
-
-            for key, value in passed_config_options.items():
-                if key in stage["config"]:
-                    assert stage["config"][key] == value
+        for upstream_hash in stage.get("dependencies", []):
+            upstream = hashed_stages[upstream_hash]
+            for key in upstream["config"].keys() - explicit_config_keys[upstream_hash]:
+                if key in upstream["volatile_config"]:
+                    continue
+                value = upstream["config"][key]
+                if key in passed_config_options:
+                    assert passed_config_options[key] == value
                 else:
-                    stage["config"][key] = value
+                    passed_config_options[key] = value
 
-        if "downstream" in stage:
-            for downstream in stage["downstream"]:
-                pending.append(downstream["hash"])
+        for key, value in passed_config_options.items():
+            if key in stage["config"]:
+                assert stage["config"][key] == value
+            else:
+                stage["config"][key] = value
 
     # Hash all stages
     required_hashes = {}

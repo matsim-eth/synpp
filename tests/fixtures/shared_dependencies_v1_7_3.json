@@ -1,0 +1,305 @@
+{
+  "diamond": {
+    "leaf__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data",
+        "threads": 4
+      },
+      "dependencies": [],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {
+        "input": "data",
+        "threads": 4
+      },
+      "volatile_config": [
+        "threads"
+      ]
+    },
+    "left0__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "leaf__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "left1__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "root0__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "left2__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "root1__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "right0__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "leaf__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "right1__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "root0__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "right2__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "root1__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "root0__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "left0__7ca809f4a34fd40680a72d471a7a8dce",
+        "right0__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "root1__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "left1__7ca809f4a34fd40680a72d471a7a8dce",
+        "right1__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "root2__7ca809f4a34fd40680a72d471a7a8dce": {
+      "aliases": {},
+      "config": {
+        "input": "data"
+      },
+      "dependencies": [
+        "left2__7ca809f4a34fd40680a72d471a7a8dce",
+        "right2__7ca809f4a34fd40680a72d471a7a8dce"
+      ],
+      "ephemeral": false,
+      "required-index": 0,
+      "required_config": {},
+      "volatile_config": []
+    }
+  },
+  "parameters": {
+    "leaf__0a2d4f211d5747874be6660bc715a393": {
+      "aliases": {},
+      "config": {
+        "rate": 8.0,
+        "threads": 4
+      },
+      "dependencies": [],
+      "ephemeral": false,
+      "required-index": 1,
+      "required_config": {
+        "rate": 8.0,
+        "threads": 4
+      },
+      "volatile_config": [
+        "threads"
+      ]
+    },
+    "leaf__1e523ef27f94eca989d609a9c7b65097": {
+      "aliases": {},
+      "config": {
+        "rate": 3.0,
+        "threads": 4
+      },
+      "dependencies": [],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {
+        "rate": 3.0,
+        "threads": 4
+      },
+      "volatile_config": [
+        "threads"
+      ]
+    },
+    "leaf__eec248f5d0e88a97ac3572bade2ec04d": {
+      "aliases": {},
+      "config": {
+        "rate": 2.0,
+        "threads": 4
+      },
+      "dependencies": [],
+      "ephemeral": true,
+      "required-index": null,
+      "required_config": {
+        "rate": 2.0,
+        "threads": 4
+      },
+      "volatile_config": [
+        "threads"
+      ]
+    },
+    "left": {
+      "aliases": {
+        "custom": {
+          "config": {
+            "rate": 2.0
+          },
+          "descriptor": "leaf"
+        }
+      },
+      "config": {},
+      "dependencies": [
+        "leaf__eec248f5d0e88a97ac3572bade2ec04d"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "right": {
+      "aliases": {},
+      "config": {},
+      "dependencies": [
+        "leaf__1e523ef27f94eca989d609a9c7b65097"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "root__5a00ccec4361845d0bb9dedf738d67f8": {
+      "aliases": {},
+      "config": {
+        "seed": 5
+      },
+      "dependencies": [
+        "right",
+        "left"
+      ],
+      "ephemeral": false,
+      "required-index": 0,
+      "required_config": {
+        "seed": 5
+      },
+      "volatile_config": []
+    }
+  },
+  "unequal_depths": {
+    "a__ad1b751a91871217867f2291b4555f73": {
+      "aliases": {},
+      "config": {
+        "a_value": 1
+      },
+      "dependencies": [],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {
+        "a_value": 1
+      },
+      "volatile_config": []
+    },
+    "b__36bcd25d9c2fcb13314be367afd9d76f": {
+      "aliases": {},
+      "config": {
+        "b_value": 2
+      },
+      "dependencies": [],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {
+        "b_value": 2
+      },
+      "volatile_config": []
+    },
+    "isolated": {
+      "aliases": {},
+      "config": {},
+      "dependencies": [],
+      "ephemeral": false,
+      "required-index": 1,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "middle__ad1b751a91871217867f2291b4555f73": {
+      "aliases": {},
+      "config": {
+        "a_value": 1
+      },
+      "dependencies": [
+        "a__ad1b751a91871217867f2291b4555f73"
+      ],
+      "ephemeral": false,
+      "required-index": null,
+      "required_config": {},
+      "volatile_config": []
+    },
+    "root__3d0b506363b9ba2eba4ebff86b339654": {
+      "aliases": {},
+      "config": {
+        "a_value": 1,
+        "b_value": 2
+      },
+      "dependencies": [
+        "a__ad1b751a91871217867f2291b4555f73",
+        "middle__ad1b751a91871217867f2291b4555f73",
+        "b__36bcd25d9c2fcb13314be367afd9d76f"
+      ],
+      "ephemeral": false,
+      "required-index": 0,
+      "required_config": {},
+      "volatile_config": []
+    }
+  }
+}
