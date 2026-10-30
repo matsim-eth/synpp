@@ -455,6 +455,14 @@ If a value is already present in the config file, the provided value will automa
 --config:int my.config.option 55
 ``
 
+### Debug execution
+
+Add top-level `debug: true` to rerun requested stages and the dependency paths
+connecting them, using existing caches for other inputs without freshness checks.
+Missing current caches can fall back to older caches of the same stage. See the
+[debug execution guide](doc/debug.md) for examples and cache lookup rules.
+Omitting the option or setting `debug: false` preserves normal execution.
+
 ## NYC Taxi Example
 
 This repository contains an example of the pipline. To run it, you will need

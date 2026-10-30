@@ -590,7 +590,7 @@ def update_json(meta, working_directory):
 
 def run(definitions, config = {}, working_directory = None, flowchart_path = None, dryrun = False, verbose = False,
         logger = logging.getLogger("synpp"), rerun_required=True, ensure_working_directory=False,
-        externals = {}, aliases = {}):
+        externals = {}, aliases = {}, debug = False):
     # 0) Construct pipeline config
     pipeline_config = {}
     if "processes" in config: pipeline_config["processes"] = config["processes"]
@@ -653,6 +653,10 @@ def run(definitions, config = {}, working_directory = None, flowchart_path = Non
         raise PipelineError("Found cycle: %s" % " -> ".join(cycle))
 
     sorted_hashes = list(nx.topological_sort(graph))
+
+    if debug:
+        return _run_debug(registry, graph, sorted_hashes, required_hashes,
+                          working_directory, pipeline_config, logger, verbose, flowchart)
 
     # Check where cache is available
     cache_available = set()
@@ -961,17 +965,143 @@ def run_from_cmd(argv):
 
     return run_from_yaml(config_path, working_directory, run, overrides)
 
+class DebugExecuteContext(ExecuteContext):
+    """Resolve reused dependencies to their existing cache locations."""
+
+    def __init__(self, *args, cache_hashes, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cache_hashes = cache_hashes
+
+    def _get_dependency(self, definition):
+        dependency = super()._get_dependency(definition)
+        return self.cache_hashes.get(dependency, dependency)
+
+
+def _run_debug(registry, graph, sorted_hashes, required_hashes,
+               working_directory, pipeline_config, logger, verbose, flowchart):
+    if working_directory is None or not os.path.isdir(working_directory):
+        raise PipelineError("Debug mode requires an existing working directory with cached dependencies")
+
+    # Run requested stages and all paths connecting them, in graph order.
+    executing = set(required_hashes)
+    for stage_hash in required_hashes:
+        executing.update(nx.descendants(graph, stage_hash))
+
+    # Only direct inputs to executing stages need caches; cached inputs are boundaries.
+    reused = {
+        dependency
+        for stage_hash in executing
+        for dependency in registry[stage_hash]["dependencies"]
+        if dependency not in executing
+    }
+    metadata_path = os.path.join(working_directory, "pipeline.json")
+    try:
+        with open(metadata_path) as stream:
+            meta = json.load(stream)
+    except FileNotFoundError:
+        meta = {}
+
+    def complete(cache_hash):
+        return (os.path.isdir(os.path.join(working_directory, cache_hash + ".cache"))
+                and os.path.isfile(os.path.join(working_directory, cache_hash + ".p")))
+
+    def updated(cache_hash):
+        timestamp = meta.get(cache_hash, {}).get("updated")
+        if timestamp is not None:
+            return timestamp
+        return os.path.getmtime(os.path.join(working_directory, cache_hash + ".p"))
+
+    # Resolve every input before removing or executing any stage cache.
+    cache_hashes = {}
+    entries = None
+    for stage_hash in sorted(reused):
+        chosen = stage_hash
+        if not complete(chosen):
+            name = registry[stage_hash]["wrapper"].name
+            if entries is None:
+                entries = os.listdir(working_directory)
+            candidates = [entry[:-2] for entry in entries
+                          if entry.endswith(".p")
+                          and (entry[:-2] == name or entry.startswith(name + "__"))
+                          and entry[:-2] not in executing and complete(entry[:-2])]
+            if not candidates:
+                raise PipelineError(
+                    "Debug mode: missing cache for reused stage %s (expected %s.p and %s.cache "
+                    "in %s; no complete older cache for this stage was found)"
+                    % (name, stage_hash, stage_hash, working_directory))
+            chosen = max(candidates, key=lambda candidate: (updated(candidate), candidate))
+            logger.warning("Debug mode: reusing fallback cache %s for %s", chosen, stage_hash)
+        else:
+            logger.info("Debug mode: reusing cache %s without validation", chosen)
+        cache_hashes[stage_hash] = chosen
+
+    logger.warning("Debug mode: executing %d stages; reusing %d inputs without validation",
+                   len(executing), len(reused))
+    results = [None] * len(required_hashes)
+    for stage_hash in sorted_hashes:
+        if stage_hash not in executing:
+            continue
+        stage = registry[stage_hash]
+        dependencies = [cache_hashes.get(dependency, dependency)
+                        for dependency in stage["dependencies"]]
+        dependency_info = {dependency: meta.get(dependency, {}).get("info", {})
+                           for dependency in dependencies}
+        dependency_updates = {dependency: updated(dependency) for dependency in dependencies}
+
+        # Invalidate the previous result before executing, including on failure.
+        meta.pop(stage_hash, None)
+        update_json(meta, working_directory)
+        cache_path = os.path.join(working_directory, stage_hash + ".cache")
+        if os.path.exists(cache_path):
+            rmtree(cache_path)
+        result_path = os.path.join(working_directory, stage_hash + ".p")
+        if os.path.exists(result_path):
+            os.remove(result_path)
+        os.mkdir(cache_path)
+        context = DebugExecuteContext(
+            stage["config"], stage["required_stages"], stage["aliases"], working_directory,
+            stage["dependencies"], cache_path, pipeline_config, logger, {}, dependency_info,
+            cache_hashes=cache_hashes)
+        logger.info("Debug mode: executing stage %s", stage_hash)
+        result = stage["wrapper"].execute(context)
+        with open(result_path, "wb") as stream:
+            pickle.dump(result, stream, protocol=4)
+
+        # A normal run must rebuild debug outputs, which may contain stale inputs.
+        meta[stage_hash] = {
+            "config": stage["config"],
+            "updated": datetime.datetime.now(datetime.timezone.utc).timestamp(),
+            "dependencies": dependency_updates,
+            "info": context.stage_info,
+            "validation_token": None,
+            "module_hash": None,
+            "debug": True,
+        }
+        update_json(meta, working_directory)
+        if stage_hash in required_hashes:
+            results[required_hashes.index(stage_hash)] = result
+
+    if verbose:
+        info = {}
+        for stage_hash in sorted(meta):
+            info.update(meta[stage_hash].get("info", {}))
+        return {"results": results, "stale": executing, "info": info,
+                "flowchart": node_link_data(flowchart, edges="edges")}
+    return results
+
+
 # Convenience class mostly for running stages individually (possibly interactively, e.g. in Jupyter)
 class Synpp:
     def __init__(self, config: dict, working_directory: str = None, logger: logging.Logger = logging.getLogger("synpp"),
                  definitions: List[Dict[str, Union[str, Callable, ModuleType]]] = None, flowchart_path: str = None,
-                 dryrun: bool = False, externals: Dict[str, str] = {}, aliases = {}):
+                 dryrun: bool = False, externals: Dict[str, str] = {}, aliases = {}, debug: bool = False):
         self.config = config
         self.working_directory = working_directory
         self.logger = logger
         self.definitions = definitions
         self.flowchart_path = flowchart_path
         self.dryrun = dryrun
+        self.debug = debug
         self.externals = externals
         self.aliases = aliases
 
@@ -984,13 +1114,13 @@ class Synpp:
             dryrun = self.dryrun
         return run(definitions, self.config, self.working_directory, flowchart_path=flowchart_path,
                    dryrun=dryrun, verbose=verbose, logger=self.logger, rerun_required=rerun_required,
-                   ensure_working_directory=True, externals=self.externals, aliases=self.aliases)
+                   ensure_working_directory=True, externals=self.externals, aliases=self.aliases, debug=self.debug)
 
     def run_single(self, descriptor, config={}, rerun_if_cached=False, dryrun=False, verbose=False):
         return run([{'descriptor': descriptor, 'config': config}], self.config, self.working_directory,
                    dryrun=dryrun, verbose=verbose, logger=self.logger, rerun_required=rerun_if_cached,
                    flowchart_path=self.flowchart_path, ensure_working_directory=True, externals=self.externals,
-                   aliases=self.aliases)[0]
+                   aliases=self.aliases, debug=self.debug)[0]
 
     @staticmethod
     def build_from_yml(config_path, working_directory = None, run = [], overrides = {}):
@@ -1035,11 +1165,14 @@ class Synpp:
         
         flowchart_path = settings["flowchart_path"] if "flowchart_path" in settings else None
         dryrun = settings["dryrun"] if "dryrun" in settings else False
+        debug = settings.get("debug", False)
+        if not isinstance(debug, bool):
+            raise PipelineError("Top-level debug option must be a YAML boolean (true or false)")
         externals = settings["externals"] if "externals" in settings else {}
         aliases = settings["aliases"] if "aliases" in settings else {}
 
         return Synpp(config=config, working_directory=working_directory, definitions=definitions,
-                     flowchart_path=flowchart_path, dryrun=dryrun, externals=externals, aliases=aliases)
+                     flowchart_path=flowchart_path, dryrun=dryrun, externals=externals, aliases=aliases, debug=debug)
 
 
 def stage(function=None, *args, **kwargs):
