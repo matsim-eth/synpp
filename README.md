@@ -431,7 +431,19 @@ and all configuration options. The stages listed above should be available
 as Python modules or classes. Furthermore, `aliases` can be defined as a top-level
 element of the file.
 
-You can override settings via the command line. To override the working directory, use:
+You can override settings via the command line.
+
+The top-level `dryrun` and `debug` settings can be overridden for a single run:
+
+```bash
+python -m synpp config.yml --dryrun true --debug false
+```
+
+Both flags require `true` or `false` (case-insensitive). Command-line values
+override YAML values; omitted flags retain the YAML settings. See the
+[debug execution guide](doc/debug.md) for details.
+
+To override the working directory, use:
 
 ```bash
 --working-directory directory

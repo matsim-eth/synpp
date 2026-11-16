@@ -79,3 +79,21 @@ pipeline.run_pipeline(definitions)
 
 The YAML option must be a boolean (`true` or `false`), not a quoted string. It is
 not a stage configuration option under `config`.
+
+## Command-line overrides
+
+Override either top-level execution setting for one invocation:
+
+```bash
+python -m synpp config.yml --dryrun true --debug false
+```
+
+Both options require an explicit `true` or `false` value (case-insensitive).
+Command-line values take precedence over YAML, including `false`. Omitted
+options retain their YAML values, or default to false when absent from YAML.
+The YAML file is not edited. If an option is repeated, its last value wins.
+When both are true, dry-run behavior takes precedence: only the graph is built.
+
+Options under `config:` continue to use `--config KEY VALUE` and its typed
+variants. `--config:json debug true` sets a stage option called `debug`; use
+`--debug true` to enable the pipeline's debug execution mode.

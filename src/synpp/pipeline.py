@@ -903,14 +903,16 @@ def run(definitions, config = {}, working_directory = None, flowchart_path = Non
         return results
 
 
-def run_from_yaml(path, working_directory, run, overrides):
-    Synpp.build_from_yml(path, working_directory, run, overrides).run_pipeline()
+def run_from_yaml(path, working_directory, run, overrides, dryrun=None, debug=None):
+    Synpp.build_from_yml(path, working_directory, run, overrides,
+                         dryrun=dryrun, debug=debug).run_pipeline()
 
 def run_from_cmd(argv):
     config_path = None
     working_directory = None
     run = set()
     overrides = {}
+    execution_overrides = {}
 
     k = 0
     while k < len(argv):
@@ -919,6 +921,12 @@ def run_from_cmd(argv):
             k += 2
         elif argv[k] == "--run":
             run.add(argv[k + 1])
+            k += 2
+        elif argv[k] in ("--dryrun", "--debug"):
+            option = argv[k]
+            if k + 1 >= len(argv) or argv[k + 1].lower() not in ("true", "false"):
+                raise PipelineError("%s expects true or false" % option)
+            execution_overrides[option[2:]] = argv[k + 1].lower() == "true"
             k += 2
         elif argv[k].startswith("--config") or argv[k].startswith("-c"):
             remainder = ""
@@ -963,7 +971,7 @@ def run_from_cmd(argv):
     if not os.path.isfile(config_path):
         raise PipelineError("Config file does not exist: %s" % config_path)
 
-    return run_from_yaml(config_path, working_directory, run, overrides)
+    return run_from_yaml(config_path, working_directory, run, overrides, **execution_overrides)
 
 class DebugExecuteContext(ExecuteContext):
     """Resolve reused dependencies to their existing cache locations."""
@@ -1123,7 +1131,8 @@ class Synpp:
                    aliases=self.aliases, debug=self.debug)[0]
 
     @staticmethod
-    def build_from_yml(config_path, working_directory = None, run = [], overrides = {}):
+    def build_from_yml(config_path, working_directory = None, run = [], overrides = {},
+                       dryrun=None, debug=None):
         with open(config_path) as f:
             settings = yaml.load(f, Loader=yaml.SafeLoader)
 
@@ -1164,8 +1173,10 @@ class Synpp:
             working_directory = settings["working_directory"] if "working_directory" in settings else None
         
         flowchart_path = settings["flowchart_path"] if "flowchart_path" in settings else None
-        dryrun = settings["dryrun"] if "dryrun" in settings else False
-        debug = settings.get("debug", False)
+        if dryrun is None:
+            dryrun = settings["dryrun"] if "dryrun" in settings else False
+        if debug is None:
+            debug = settings.get("debug", False)
         if not isinstance(debug, bool):
             raise PipelineError("Top-level debug option must be a YAML boolean (true or false)")
         externals = settings["externals"] if "externals" in settings else {}
