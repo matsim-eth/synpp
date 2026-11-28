@@ -595,6 +595,8 @@ def run(definitions, config = {}, working_directory = None, flowchart_path = Non
     pipeline_config = {}
     if "processes" in config: pipeline_config["processes"] = config["processes"]
     if "progress_interval" in config: pipeline_config["progress_interval"] = config["progress_interval"]
+    if "output_path" in config: pipeline_config["output_path"] = config["output_path"]
+    if "output_id" in config: pipeline_config["output_id"] = config["output_id"]
 
     if ensure_working_directory and working_directory is None:
         working_directory = '.synpp_cache'
