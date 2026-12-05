@@ -467,6 +467,18 @@ If a value is already present in the config file, the provided value will automa
 --config:int my.config.option 55
 ``
 
+### Interactive pipeline graph
+
+```bash
+python -m synpp config.yml --graph --run my.pipeline.target
+```
+
+Writes `config.graph.html` beside the config: an offline, zoomable stage-instance
+graph with search, dependency focus, impact highlighting and SVG export. Omit
+`--run` to use the YAML targets. No stages are executed or validated. See the
+[graph guide](doc/graph.md) for conditional configuration variants and visual
+simplification options.
+
 ### Debug execution
 
 Add top-level `debug: true` to rerun requested stages and the dependency paths

@@ -18,6 +18,7 @@ setup(
     keywords = "pipeline automation synthetic population dependency management transport",
     package_dir = { "": "src" },
     packages = find_packages(where = "src"),
+    package_data = {"synpp": ["graph_assets/*"]},
     python_requires='>=3.0',
     install_requires = ["networkx>=2.4", "PyYAML>=5.1.2", "pyzmq>=18.1.0"],
     extras_require = {

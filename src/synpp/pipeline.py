@@ -915,11 +915,22 @@ def run_from_cmd(argv):
     run = set()
     overrides = {}
     execution_overrides = {}
+    graph_output = None
+    graph_requested = False
 
     k = 0
     while k < len(argv):
         if argv[k] == "--working-directory":
             working_directory = argv[k + 1]
+            k += 2
+        elif argv[k] == "--graph":
+            graph_requested = True
+            k += 1
+        elif argv[k] == "--graph-output":
+            if k + 1 >= len(argv) or argv[k + 1].startswith("--"):
+                raise PipelineError("--graph-output expects an HTML filename")
+            graph_output = argv[k + 1]
+            graph_requested = True
             k += 2
         elif argv[k] == "--run":
             run.add(argv[k + 1])
@@ -972,6 +983,16 @@ def run_from_cmd(argv):
 
     if not os.path.isfile(config_path):
         raise PipelineError("Config file does not exist: %s" % config_path)
+
+    if graph_requested:
+        from pathlib import Path
+        from .graph import export_graph
+        pipeline = Synpp.build_from_yml(config_path, working_directory, run, overrides,
+                                        **execution_overrides)
+        output = graph_output or str(Path(config_path).with_suffix(".graph.html"))
+        result = export_graph(pipeline, output, Path(config_path).name)
+        logging.getLogger("synpp").info("Pipeline graph written to %s", result)
+        return result
 
     return run_from_yaml(config_path, working_directory, run, overrides, **execution_overrides)
 
